@@ -12,139 +12,16 @@
 </head>
 <body>
   <div id="ui">
+    <div>ステージ: <span id="stage">1</span></div>
     <div>残りブロック: <span id="remain">0</span></div>
     <div>所持ポイント: <span id="points">0</span></div>
     <button id="upgradePower">削る数を増やす (コスト: <span id="costPower">10</span>)</button>
     <button id="upgradeAuto">自動ドローン追加 (コスト: <span id="costAuto">25</span>)</button>
   </div>
 
-  <!-- Three.jsの読み込み -->
+  <!-- Three.js本体（CDNから正しく読み込み） -->
   <script src="https://cloudflare.com"></script>
-  <script>
-    // --- ゲームの状態 ---
-    let points = 0;
-    let power = 1;
-    let powerCost = 10;
-    let autoDrones = 0;
-    let autoCost = 25;
-    let stage = 1;
-
-    // --- Three.js 基本セットアップ ---
-    const scene = new THREE.Scene();
-    const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 1000);
-    camera.position.set(8, 8, 10);
-    camera.lookAt(0, 0, 0);
-
-    const renderer = new THREE.WebGLRenderer({ antialias: true });
-    renderer.setSize(window.innerWidth, window.innerHeight);
-    document.body.appendChild(renderer.domElement);
-
-    // ライトの設定
-    const light = new THREE.DirectionalLight(0xffffff, 1);
-    light.position.set(10, 20, 15);
-    scene.add(light);
-    scene.add(new THREE.AmbientLight(0x404040));
-
-    // --- 削る対象（ボクセルの塊）の生成 ---
-    const coreGroup = new THREE.Group();
-    scene.add(coreGroup);
-    let voxels = [];
-
-    function spawnCube(size) {
-      // 既存のブロックをクリア
-      while(coreGroup.children.length > 0) coreGroup.remove(coreGroup.children[0]);
-      voxels = [];
-
-      const geometry = new THREE.BoxGeometry(0.9, 0.9, 0.9);
-      const offset = (size - 1) / 2;
-
-      for (let x = 0; x < size; x++) {
-        for (let y = 0; y < size; y++) {
-          for (let z = 0; z < size; z++) {
-            // 外側ほど明るく、中心ほど赤い色にする
-            const dist = Math.hypot(x - offset, y - offset, z - offset);
-            const color = new THREE.Color().setHSL(0.6 - dist * 0.1, 0.8, 0.5);
-            const material = new THREE.MeshLambertMaterial({ color });
-            const cube = new THREE.Mesh(geometry, material);
-            cube.position.set(x - offset, y - offset, z - offset);
-            coreGroup.add(cube);
-            voxels.push(cube);
-          }
-        }
-      }
-      updateUI();
-    }
-
-    // --- ブロックを削る処理 ---
-    function mineBlocks(amount) {
-      for (let i = 0; i < amount; i++) {
-        if (voxels.length === 0) break;
-        // 外側（中心から遠い順）のブロックを優先して消す
-        voxels.sort((a, b) => a.position.length() - b.position.length());
-        const target = voxels.pop();
-        coreGroup.remove(target);
-        points += stage;
-      }
-
-      // 全て削り切ったら次のステージへ
-      if (voxels.length === 0) {
-        stage++;
-        points += stage * 20; // クリアボーナス
-        spawnCube(Math.min(4 + stage, 10)); // 最大10x10x10まで大きくなる
-      }
-      updateUI();
-    }
-
-    // --- クリックイベント ---
-    window.addEventListener('pointerdown', (e) => {
-      if (e.target.tagName === 'BUTTON') return; // ボタンクリック時は除外
-      mineBlocks(power);
-    });
-
-    // --- アップグレード処理 ---
-    document.getElementById('upgradePower').onclick = () => {
-      if (points >= powerCost) {
-        points -= powerCost;
-        power++;
-        powerCost = Math.floor(powerCost * 1.6);
-        updateUI();
-      }
-    };
-
-    document.getElementById('upgradeAuto').onclick = () => {
-      if (points >= autoCost) {
-        points -= autoCost;
-        autoDrones++;
-        autoCost = Math.floor(autoCost * 1.8);
-        updateUI();
-      }
-    };
-
-    // 自動採掘ループ（1秒ごと）
-    setInterval(() => {
-      if (autoDrones > 0) mineBlocks(autoDrones);
-    }, 1000);
-
-    // --- UI更新 ---
-    function updateUI() {
-      document.getElementById('remain').innerText = voxels.length;
-      document.getElementById('points').innerText = points;
-      document.getElementById('costPower').innerText = powerCost;
-      document.getElementById('costAuto').innerText = autoCost;
-      document.getElementById('upgradePower').disabled = points < powerCost;
-      document.getElementById('upgradeAuto').disabled = points < autoCost;
-    }
-
-    // --- アニメーションループ ---
-    function animate() {
-      requestAnimationFrame(animate);
-      coreGroup.rotation.y += 0.005;
-      coreGroup.rotation.x += 0.002;
-      renderer.render(scene, camera);
-    }
-
-    spawnCube(5); // 最初は5x5x5（125個）からスタート
-    animate();
-  </script>
+  <!-- 自分で書くJavaScriptファイルの読み込み -->
+  <script src="game.js"></script>
 </body>
 </html>
