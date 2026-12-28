@@ -1,0 +1,39 @@
+export const CONFIG = {
+  // プレイヤー移動・耐久
+  PLAYER_SPEED_XY: 36,
+  FORWARD_BASE_SPEED: 135,
+  BOOST_SPEED_BONUS: 85,
+  BOOST_DURATION: 1.6,
+  MAX_HP: 100,
+  HP_REGEN_PER_SEC: 0.4,       // 自然回復は極小
+  KILL_HP_RECOVER: 0.5,        // 撃破回復も極小
+  INVINCIBLE_TIME: 0.85,
+  BOUNDS_X: 26,
+  BOUNDS_Y: 15,
+
+  // ダメージ設定（しっかり減るバランス）
+  DAMAGE_OBSTACLE: 28,
+  DAMAGE_ENEMY_COLLISION: 24,
+  DAMAGE_BOSS_ATTACK: 32,
+
+  // 通常弾（近距離・狭いオートエイム）
+  BULLET_INTERVAL: 0.065,
+  BULLET_SPEED: 340,
+  BULLET_AUTO_AIM_RANGE: 95,
+  BULLET_AUTO_AIM_ANGLE: 0.11, // ラジアン（かなり狭い中心範囲）
+
+  // ミサイル（遠距離・最大6体マルチロック）
+  MISSILE_MAX_LOCKS: 6,
+  MISSILE_MIN_LOCKS: 3,
+  MISSILE_LOCK_RANGE: 290,     // 奥までロック可能
+  MISSILE_LOCK_ANGLE: 0.24,
+  MISSILE_COOLDOWN: 1.1,
+  MISSILE_SPEED: 240,
+
+  // スポーン間隔・ボス距離
+  ENEMY_SPAWN_INTERVAL: 1.15,
+  OBSTACLE_SPAWN_INTERVAL: 0.38,
+  RING_SPAWN_INTERVAL: 4.5,
+  BOSS_Z: -360,                // 最背面に配置
+  BOSS_MAX_HP: 3000
+};
