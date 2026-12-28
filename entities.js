@@ -1,4 +1,4 @@
-import * as THREE from 'three';
+import * as THREE from 'https://unpkg.com';
 import { CONFIG } from './config.js';
 
 export class EntityManager {
