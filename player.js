@@ -4,6 +4,7 @@ export class PlayerSystem {
   constructor(scene, camera) {
     this.scene = scene;
     this.camera = camera;
+    this.firstPerson = false;
     this.hp = CONFIG.MAX_HP;
     this.inv = 0;
     this.boost = 0;
@@ -22,30 +23,27 @@ export class PlayerSystem {
     const g = new THREE.Group();
     const bodyGeo = new THREE.ConeGeometry(0.9, 3.6, 6);
     bodyGeo.rotateX(-Math.PI / 2);
-    g.add(new THREE.Mesh(bodyGeo, new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.6, roughness: 0.25 })));
+    g.add(new THREE.Mesh(bodyGeo, new THREE.MeshStandardMaterial({ color: 0x1e293b })));
 
     const wing = new THREE.Mesh(
       new THREE.BoxGeometry(4.6, 0.14, 1.3),
-      new THREE.MeshStandardMaterial({ color: 0x0088ee, emissive: 0x003377 })
+      new THREE.MeshStandardMaterial({ color: 0x0088ee })
     );
     wing.position.z = 0.4;
     g.add(wing);
 
-    // 左右の2口砲門パーツ
-    const gunGeo = new THREE.CylinderGeometry(0.16, 0.16, 1.6, 6);
-    gunGeo.rotateX(Math.PI / 2);
-    const gunMat = new THREE.MeshBasicMaterial({ color: 0x0055cc });
-    const leftGun = new THREE.Mesh(gunGeo, gunMat);
-    leftGun.position.set(-1.2, -0.05, -0.4);
-    const rightGun = new THREE.Mesh(gunGeo, gunMat);
-    rightGun.position.set(1.2, -0.05, -0.4);
-    g.add(leftGun);
-    g.add(rightGun);
-
-    this.thruster = new THREE.Mesh(new THREE.SphereGeometry(0.45, 8, 8), new THREE.MeshBasicMaterial({ color: 0x00aaff }));
+    this.thruster = new THREE.Mesh(
+      new THREE.SphereGeometry(0.45, 8, 8),
+      new THREE.MeshBasicMaterial({ color: 0x00aaff })
+    );
     this.thruster.position.z = 1.9;
     g.add(this.thruster);
     return g;
+  }
+
+  setView(isFirst) {
+    this.firstPerson = isFirst;
+    this.mesh.visible = !isFirst;
   }
 
   reset() {
@@ -77,12 +75,18 @@ export class PlayerSystem {
     if (this.inv > 0) this.inv -= dt;
     if (this.boost > 0) this.boost -= dt;
     if (this.missileCd > 0) this.missileCd -= dt;
-    if (this.hp > 0 && this.hp < CONFIG.MAX_HP) this.hp = Math.min(CONFIG.MAX_HP, this.hp + CONFIG.HP_REGEN * dt);
+    if (this.hp > 0 && this.hp < CONFIG.MAX_HP) {
+      this.hp = Math.min(CONFIG.MAX_HP, this.hp + CONFIG.HP_REGEN * dt);
+    }
 
     const mx = (input.right ? 1 : 0) - (input.left ? 1 : 0);
     const my = (input.up ? 1 : 0) - (input.down ? 1 : 0);
-    this.targetPos.x = THREE.MathUtils.clamp(this.targetPos.x + mx * CONFIG.PLAYER_SPEED * 1.2 * dt, -CONFIG.BOUNDS_X, CONFIG.BOUNDS_X);
-    this.targetPos.y = THREE.MathUtils.clamp(this.targetPos.y + my * CONFIG.PLAYER_SPEED * 1.2 * dt, -CONFIG.BOUNDS_Y, CONFIG.BOUNDS_Y);
+    this.targetPos.x = THREE.MathUtils.clamp(
+      this.targetPos.x + mx * CONFIG.PLAYER_SPEED * 1.2 * dt, -CONFIG.BOUNDS_X, CONFIG.BOUNDS_X
+    );
+    this.targetPos.y = THREE.MathUtils.clamp(
+      this.targetPos.y + my * CONFIG.PLAYER_SPEED * 1.2 * dt, -CONFIG.BOUNDS_Y, CONFIG.BOUNDS_Y
+    );
 
     const prevX = this.mesh.position.x;
     const prevY = this.mesh.position.y;
@@ -94,18 +98,24 @@ export class PlayerSystem {
     this.mesh.rotation.z = THREE.MathUtils.lerp(this.mesh.rotation.z, THREE.MathUtils.clamp(-vx * 0.02, -0.7, 0.7), 12 * dt);
     this.mesh.rotation.x = THREE.MathUtils.lerp(this.mesh.rotation.x, THREE.MathUtils.clamp(vy * 0.015, -0.4, 0.4), 12 * dt);
 
-    this.mesh.visible = this.inv <= 0 || Math.floor(this.inv * 20) % 2 === 0;
-    this.thruster.scale.setScalar(this.boost > 0 ? 1.9 : 1.0 + Math.random() * 0.3);
+    if (this.firstPerson) {
+      this.mesh.visible = false;
+      this.camera.position.set(this.mesh.position.x, this.mesh.position.y + 0.5, -1.5);
+      this.camera.lookAt(this.mesh.position.x, this.mesh.position.y, -80);
+    } else {
+      this.mesh.visible = this.inv <= 0 || Math.floor(this.inv * 20) % 2 === 0;
+      this.thruster.scale.setScalar(this.boost > 0 ? 1.9 : 1.0 + Math.random() * 0.3);
+      this.camera.position.x = THREE.MathUtils.lerp(this.camera.position.x, this.mesh.position.x * 0.65, 10 * dt);
+      this.camera.position.y = THREE.MathUtils.lerp(this.camera.position.y, this.mesh.position.y * 0.65 + 3.2, 10 * dt);
+      this.camera.position.z = 15;
+      this.camera.lookAt(this.mesh.position.x * 0.85, this.mesh.position.y * 0.85, -45);
+    }
 
-    this.camera.position.x = THREE.MathUtils.lerp(this.camera.position.x, this.mesh.position.x * 0.65, 10 * dt);
-    this.camera.position.y = THREE.MathUtils.lerp(this.camera.position.y, this.mesh.position.y * 0.65 + 3.2, 10 * dt);
-    this.camera.position.z = 15;
-    this.camera.lookAt(this.mesh.position.x * 0.85, this.mesh.position.y * 0.85, -45);
     this.camera.fov = THREE.MathUtils.lerp(this.camera.fov, this.boost > 0 ? 86 : 75, 6 * dt);
     this.camera.updateProjectionMatrix();
 
     if ((this.bulletTimer -= dt) <= 0) {
-      this.bulletTimer = CONFIG.BULLET_RATE * 1.3; // 2口になった分バランス調整
+      this.bulletTimer = CONFIG.BULLET_RATE * 1.3;
       this.shoot(enemies);
     }
 
@@ -123,7 +133,9 @@ export class PlayerSystem {
       m.age += dt;
       if (m.target && m.target.alive) {
         const want = m.target.mesh.position.clone().sub(m.mesh.position).normalize();
-        const cur = m.vel.clone().normalize().lerp(want, Math.min(1, (3.0 + m.age * 16) * dt)).normalize();
+        // 誘導性能（旋回率）を控えめに調整
+        const turnRate = Math.min(4.2, 1.1 + m.age * 4.5);
+        const cur = m.vel.clone().normalize().lerp(want, Math.min(1, turnRate * dt)).normalize();
         m.vel.copy(cur).multiplyScalar(CONFIG.MISSILE_SPEED);
       }
       m.mesh.position.addScaledVector(m.vel, dt);
@@ -131,7 +143,11 @@ export class PlayerSystem {
       m.pts.push(m.mesh.position.clone());
       if (m.pts.length > 12) m.pts.shift();
       m.line.geometry.setFromPoints(m.pts);
-      if ((m.life -= dt) <= 0) { this.scene.remove(m.mesh); this.scene.remove(m.line); this.missiles.splice(i, 1); }
+      if ((m.life -= dt) <= 0) {
+        this.scene.remove(m.mesh);
+        this.scene.remove(m.line);
+        this.missiles.splice(i, 1);
+      }
     }
   }
 
@@ -146,7 +162,6 @@ export class PlayerSystem {
       if (ang < CONFIG.BULLET_ANGLE && ang < bestAng) { bestAng = ang; best = e; }
     }
 
-    // 左右2口から同時発射
     const offsets = new Array(-1.2, 1.2);
     const geo = new THREE.BoxGeometry(0.24, 0.24, 2.8);
     const mat = new THREE.MeshBasicMaterial({ color: 0x0066ff });
@@ -187,7 +202,7 @@ export class PlayerSystem {
 
     targets.forEach((target, idx) => {
       const side = idx % 2 === 0 ? 1 : -1;
-      const ang = (0.65 + (idx % 3) * 0.25) * side;
+      const ang = (0.7 + (idx % 3) * 0.25) * side;
       const out = new THREE.Vector3(Math.sin(ang) * 1.4, 0.35 + (idx % 2) * 0.35, -0.5).normalize();
       const geo = new THREE.ConeGeometry(0.36, 2.0, 5);
       geo.rotateX(-Math.PI / 2);
