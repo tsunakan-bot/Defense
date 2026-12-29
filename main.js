@@ -1,4 +1,3 @@
-import * as THREE from 'https://unpkg.com';
 import { CONFIG } from './config.js';
 import { sound } from './audio.js';
 import { PlayerSystem } from './player.js';
@@ -24,6 +23,10 @@ class Game {
     this.effects = new EffectsManager(this.scene, this.camera);
 
     this.input = { up: false, down: false, left: false, right: false };
+    this.touchActive = false;
+    this.lastTouchX = 0;
+    this.lastTouchY = 0;
+
     this.isGameOver = false;
     this.score = 0;
     this.kills = 0;
@@ -52,6 +55,7 @@ class Game {
       this.renderer.setSize(window.innerWidth, window.innerHeight);
     });
 
+    // キーボード操作
     const handleKey = (e, state) => {
       sound.init();
       const k = e.key.toLowerCase();
@@ -60,11 +64,47 @@ class Game {
       if (k === 'a' || k === 'arrowleft') this.input.left = state;
       if (k === 'd' || k === 'arrowright') this.input.right = state;
     };
-
     window.addEventListener('keydown', e => handleKey(e, true));
     window.addEventListener('keyup', e => handleKey(e, false));
-    window.addEventListener('pointerdown', () => sound.init());
 
+    // スマホ用タッチ・ドラッグ操作
+    window.addEventListener('touchstart', (e) => {
+      sound.init();
+      if (e.touches.length > 0) {
+        this.touchActive = true;
+        this.lastTouchX = e.touches[0].clientX;
+        this.lastTouchY = e.touches[0].clientY;
+      }
+    }, { passive: false });
+
+    window.addEventListener('touchmove', (e) => {
+      if (!this.touchActive || e.touches.length === 0) return;
+      e.preventDefault();
+      const tx = e.touches[0].clientX;
+      const ty = e.touches[0].clientY;
+      const dx = (tx - this.lastTouchX) * 0.085;
+      const dy = (ty - this.lastTouchY) * 0.085;
+
+      this.player.mesh.position.x = THREE.MathUtils.clamp(
+        this.player.mesh.position.x + dx,
+        -CONFIG.BOUNDS_X,
+        CONFIG.BOUNDS_X
+      );
+      this.player.mesh.position.y = THREE.MathUtils.clamp(
+        this.player.mesh.position.y - dy,
+        -CONFIG.BOUNDS_Y,
+        CONFIG.BOUNDS_Y
+      );
+
+      this.lastTouchX = tx;
+      this.lastTouchY = ty;
+    }, { passive: false });
+
+    window.addEventListener('touchend', () => {
+      this.touchActive = false;
+    });
+
+    window.addEventListener('pointerdown', () => sound.init());
     document.getElementById('retry-btn').addEventListener('click', () => this.restart());
   }
 
@@ -86,7 +126,6 @@ class Game {
     if (this.combo > this.maxCombo) this.maxCombo = this.combo;
     this.score += basePoints * (1 + Math.floor(this.combo / 5));
 
-    // 撃破回復は極小
     this.player.hp = Math.min(CONFIG.MAX_HP, this.player.hp + CONFIG.KILL_HP_RECOVER);
     sound.playExplosion(isMissileKill);
   }
@@ -94,12 +133,10 @@ class Game {
   checkCollisions() {
     const pPos = this.player.mesh.position;
 
-    // 1. 通常弾 vs 敵・障害物
     for (let bi = this.player.bullets.length - 1; bi >= 0; bi--) {
       const b = this.player.bullets[bi];
       let hit = false;
 
-      // 障害物に遮られる処理
       for (let oi = this.entities.obstacles.length - 1; oi >= 0; oi--) {
         const o = this.entities.obstacles[oi];
         if (b.mesh.position.distanceTo(o.mesh.position) < o.radius) {
@@ -132,7 +169,6 @@ class Game {
         }
       }
 
-      // 最背面ボスへのダメージ
       if (!hit && b.mesh.position.z < CONFIG.BOSS_Z + 80) {
         hit = true;
         this.entities.boss.hp = Math.max(0, this.entities.boss.hp - 4);
@@ -144,7 +180,6 @@ class Game {
       }
     }
 
-    // 2. ミサイル vs 敵（1発即撃破＆ドーパミン爆発）
     for (let mi = this.player.missiles.length - 1; mi >= 0; mi--) {
       const m = this.player.missiles[mi];
       let exploded = false;
@@ -166,7 +201,6 @@ class Game {
       }
     }
 
-    // 3. 自機 vs 障害物・ボス攻撃・敵衝突・加速リング
     for (const o of this.entities.obstacles) {
       if (pPos.distanceTo(o.mesh.position) < o.radius + 1.2) {
         if (this.player.takeDamage(CONFIG.DAMAGE_OBSTACLE)) {
@@ -213,20 +247,16 @@ class Game {
   }
 
   updateUI() {
-    // ボスHPバー（左上唯一のHUD）
     const bossPct = (this.entities.boss.hp / this.entities.boss.maxHp) * 100;
     document.getElementById('boss-hp-fill').style.width = `${bossPct}%`;
 
-    // プレイヤーHPバー
     const playerPct = (this.player.hp / CONFIG.MAX_HP) * 100;
     document.getElementById('player-hp-fill').style.width = `${playerPct}%`;
 
-    // 中央照準位置
     const reticle = document.getElementById('center-reticle');
     reticle.style.left = `${window.innerWidth / 2}px`;
     reticle.style.top = `${window.innerHeight / 2}px`;
 
-    // マルチロックオンマーカーのスクリーン投影
     const markerLayer = document.getElementById('lockon-markers');
     markerLayer.innerHTML = '';
     const isFull = this.player.lockedTargets.length >= CONFIG.MISSILE_MAX_LOCKS;
@@ -267,7 +297,6 @@ class Game {
 
     if (this.isGameOver) return;
 
-    // ヒットストップ演出
     if (this.effects.hitStopTimer > 0) {
       this.effects.hitStopTimer -= rawDt;
       this.renderer.render(this.scene, this.camera);
@@ -282,12 +311,3 @@ class Game {
     const speed = this.player.getCurrentSpeed();
     this.player.update(rawDt, this.input, this.entities.enemies);
     this.entities.update(rawDt, speed, this.player.mesh.position);
-    this.effects.update(rawDt, speed);
-    this.checkCollisions();
-    this.updateUI();
-
-    this.renderer.render(this.scene, this.camera);
-  }
-}
-
-new Game();
