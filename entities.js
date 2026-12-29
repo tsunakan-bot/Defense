@@ -9,11 +9,8 @@ export class WorldManager {
     this.rings = new Array();
     this.bossShots = new Array();
     this.explosions = new Array();
-    this.enemyT = 0;
-    this.obsT = 0;
-    this.ringT = 2.0;
-    this.shake = 0;
-    this.hitStop = 0;
+    this.enemyT = 0; this.obsT = 0; this.ringT = 2.0;
+    this.shake = 0; this.hitStop = 0;
 
     this.floor = this.buildFloor();
     this.scene.add(this.floor);
@@ -24,20 +21,13 @@ export class WorldManager {
   }
 
   buildFloor() {
-    const group = new THREE.Group();
-    const plane = new THREE.Mesh(
-      new THREE.PlaneGeometry(500, 600),
-      new THREE.MeshBasicMaterial({ color: 0xf7faff })
-    );
-    plane.rotation.x = -Math.PI / 2;
-    plane.position.y = -0.1;
-    group.add(plane);
-
-    const grid = new THREE.GridHelper(450, 45, 0x99b8db, 0xd4e2f2);
-    group.add(grid);
-
-    group.position.set(0, -18, -160);
-    return group;
+    const g = new THREE.Group();
+    const p = new THREE.Mesh(new THREE.PlaneGeometry(500, 600), new THREE.MeshBasicMaterial({ color: 0xf7faff }));
+    p.rotation.x = -Math.PI / 2; p.position.y = -0.1;
+    g.add(p);
+    g.add(new THREE.GridHelper(450, 45, 0x99b8db, 0xd4e2f2));
+    g.position.set(0, -18, -160);
+    return g;
   }
 
   buildBoss() {
@@ -49,12 +39,11 @@ export class WorldManager {
     const ring = new THREE.Mesh(new THREE.TorusGeometry(115, 6, 8, 32), new THREE.MeshBasicMaterial({ color: 0xe62e5c }));
     g.add(ring);
     g.position.set(0, 10, CONFIG.BOSS_Z);
-    return { mesh: g, ring, hp: CONFIG.BOSS_HP, maxHp: CONFIG.BOSS_HP, timer: 2.2, pat: 0 };
+    return { mesh: g, ring, hp: CONFIG.BOSS_HP, maxHp: CONFIG.BOSS_HP, timer: 2.0, pat: 0 };
   }
 
   buildSpeedLines() {
-    const count = 80;
-    const pos = new Float32Array(count * 6);
+    const count = 80, pos = new Float32Array(count * 6);
     for (let i = 0; i < count; i++) {
       const x = (Math.random() - 0.5) * 90, y = (Math.random() - 0.5) * 60, z = -Math.random() * 320;
       pos[i * 6] = x; pos[i * 6 + 1] = y; pos[i * 6 + 2] = z;
@@ -71,18 +60,16 @@ export class WorldManager {
     this.rings.forEach(r => this.scene.remove(r.mesh));
     this.bossShots.forEach(p => this.scene.remove(p.mesh));
     this.enemies = new Array(); this.obstacles = new Array(); this.rings = new Array(); this.bossShots = new Array();
-    this.boss.hp = CONFIG.BOSS_HP;
-    this.boss.timer = 2.0;
+    this.boss.hp = CONFIG.BOSS_HP; this.boss.timer = 2.0;
   }
 
   boom(pos, color, big) {
-    const n = big ? 16 : 7;
+    const n = big ? 16 : 7, s = big ? 45 : 24;
     const geo = new THREE.BoxGeometry(big ? 0.9 : 0.5, big ? 0.9 : 0.5, big ? 0.9 : 0.5);
     const mat = new THREE.MeshBasicMaterial({ color });
     for (let i = 0; i < n; i++) {
       const m = new THREE.Mesh(geo, mat);
       m.position.copy(pos);
-      const s = big ? 45 : 24;
       this.scene.add(m);
       this.explosions.push({ m, v: new THREE.Vector3((Math.random() - 0.5) * s, (Math.random() - 0.5) * s, (Math.random() - 0.5) * s), life: big ? 0.5 : 0.3 });
     }
@@ -119,11 +106,12 @@ export class WorldManager {
 
     this.boss.mesh.rotation.y += 0.15 * dt;
     this.boss.ring.rotation.z -= 0.4 * dt;
-    if ((this.boss.timer -= dt) <= 0) { this.boss.timer = 2.5; this.bossAttack(pPos); }
+    if ((this.boss.timer -= dt) <= 0) { this.boss.timer = 2.1; this.bossAttack(pPos); }
     for (let i = this.bossShots.length - 1; i >= 0; i--) {
       const p = this.bossShots[i];
       p.mesh.position.addScaledVector(p.vel, dt);
       p.mesh.position.z += spd * 0.45 * dt;
+      p.mesh.rotation.z += 4 * dt;
       if (p.mesh.position.z > 20) { this.scene.remove(p.mesh); this.bossShots.splice(i, 1); }
     }
 
@@ -149,8 +137,7 @@ export class WorldManager {
   }
 
   spawnWave() {
-    const cnt = 4 + Math.floor(Math.random() * 3);
-    const bx = (Math.random() - 0.5) * 30, by = (Math.random() - 0.5) * 15, pat = Math.floor(Math.random() * 3);
+    const cnt = 4 + Math.floor(Math.random() * 3), bx = (Math.random() - 0.5) * 30, by = (Math.random() - 0.5) * 15, pat = Math.floor(Math.random() * 3);
     for (let i = 0; i < cnt; i++) {
       const m = new THREE.Mesh(new THREE.TetrahedronGeometry(1.8), new THREE.MeshStandardMaterial({ color: 0xe6194b, emissive: 0x660018 }));
       let ox = 0, oy = 0, oz = -i * 6;
@@ -166,15 +153,8 @@ export class WorldManager {
   spawnObs() {
     const indest = Math.random() < 0.75, pillar = Math.random() < 0.45;
     const geo = pillar ? new THREE.BoxGeometry(3.4, 24, 3.4) : new THREE.BoxGeometry(5.5, 5.5, 5.5);
-    const m = new THREE.Mesh(
-      geo,
-      new THREE.MeshStandardMaterial({ color: indest ? 0x2b3a55 : 0xf39c12, roughness: 0.4, metalness: 0.3 })
-    );
-    const edges = new THREE.LineSegments(
-      new THREE.EdgesGeometry(geo),
-      new THREE.LineBasicMaterial({ color: indest ? 0x0f172a : 0xb35900 })
-    );
-    m.add(edges);
+    const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: indest ? 0x2b3a55 : 0xf39c12, roughness: 0.4, metalness: 0.3 }));
+    m.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo), new THREE.LineBasicMaterial({ color: indest ? 0x0f172a : 0xb35900 })));
     m.position.set((Math.random() - 0.5) * CONFIG.BOUNDS_X * 2.1, pillar ? 0 : (Math.random() - 0.5) * CONFIG.BOUNDS_Y * 2.0, -320);
     this.scene.add(m);
     this.obstacles.push({ mesh: m, indest, hp: indest ? Infinity : 4, r: pillar ? 2.6 : 3.6 });
@@ -187,16 +167,30 @@ export class WorldManager {
     this.rings.push({ mesh: m, passed: false });
   }
 
+  spawnBossOrb(sx, sy, tx, ty, spd = 145) {
+    const grp = new THREE.Group();
+    grp.add(new THREE.Mesh(new THREE.SphereGeometry(2.3, 10, 10), new THREE.MeshBasicMaterial({ color: 0xd9005b })));
+    grp.add(new THREE.Mesh(new THREE.TorusGeometry(3.1, 0.35, 6, 18), new THREE.MeshBasicMaterial({ color: 0x1a0011 })));
+    grp.position.set(sx, sy, CONFIG.BOSS_Z + 45);
+    this.scene.add(grp);
+    this.bossShots.push({ mesh: grp, vel: new THREE.Vector3(tx, ty, 0).sub(grp.position).normalize().multiplyScalar(spd), r: 2.6 });
+  }
+
   bossAttack(pPos) {
-    const pat = this.boss.pat++ % 3;
-    const fire = (tx, ty) => {
-      const m = new THREE.Mesh(new THREE.DodecahedronGeometry(2.8), new THREE.MeshBasicMaterial({ color: 0xd91e5b, wireframe: true }));
-      m.position.set((Math.random() - 0.5) * 40, 10 + (Math.random() - 0.5) * 20, CONFIG.BOSS_Z + 40);
-      this.scene.add(m);
-      this.bossShots.push({ mesh: m, vel: new THREE.Vector3(tx, ty, 0).sub(m.position).normalize().multiplyScalar(140), r: 2.5 });
-    };
-    if (pat === 0) { for (let i = -1; i <= 1; i++) fire(pPos.x + i * 8, pPos.y); }
-    else if (pat === 1) { for (let i = -3; i <= 3; i++) fire(i * 7.5, Math.sin(i) * 6); }
-    else { for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2; fire(Math.cos(a) * 14, Math.sin(a) * 9); } }
+    const pat = this.boss.pat++ % 6;
+    if (pat === 0) {
+      for (let i = -1; i <= 1; i++) this.spawnBossOrb(i * 10, 10, pPos.x + i * 7, pPos.y, 150);
+    } else if (pat === 1) {
+      for (let i = -3; i <= 3; i++) this.spawnBossOrb(i * 12, 12, i * 7.2, Math.sin(i) * 7, 138);
+    } else if (pat === 2) {
+      for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2; this.spawnBossOrb(Math.cos(a) * 24, 10 + Math.sin(a) * 16, Math.cos(a) * 14, Math.sin(a) * 9, 140); }
+    } else if (pat === 3) {
+      for (let i = -2; i <= 2; i++) if (i !== 0) { this.spawnBossOrb(i * 12, i * 8 + 10, i * 8, i * 5, 145); this.spawnBossOrb(i * 12, -i * 8 + 10, i * 8, -i * 5, 145); }
+    } else if (pat === 4) {
+      const safeX = (Math.random() < 0.5 ? -1 : 1) * 14;
+      for (let x = -20; x <= 20; x += 8) if (Math.abs(x - safeX) >= 7) for (let y = -10; y <= 10; y += 10) this.spawnBossOrb(x, y + 10, x, y, 135);
+    } else {
+      for (let i = 0; i < 4; i++) { const s = (i + 1) * 4.5; this.spawnBossOrb(-28, 15, pPos.x - s, pPos.y + (i - 2) * 3, 148); this.spawnBossOrb(28, 15, pPos.x + s, pPos.y + (i - 2) * 3, 148); }
+    }
   }
 }
