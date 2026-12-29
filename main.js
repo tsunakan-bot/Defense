@@ -23,6 +23,7 @@ class Game {
 
     this.input = { up: false, down: false, left: false, right: false };
     this.touch = { on: false, x: 0, y: 0 };
+    this.started = false;
     this.over = false;
     this.score = 0; this.kills = 0; this.combo = 0; this.maxCombo = 0; this.comboT = 0;
 
@@ -31,7 +32,17 @@ class Game {
     requestAnimationFrame(this.loop.bind(this));
   }
 
+  startWithView(isFirst) {
+    sound.init();
+    this.player.setView(isFirst);
+    document.getElementById('start-screen').classList.add('hidden');
+    this.started = true;
+  }
+
   bind() {
+    document.getElementById('btn-first').addEventListener('click', () => this.startWithView(true));
+    document.getElementById('btn-third').addEventListener('click', () => this.startWithView(false));
+
     window.addEventListener('resize', () => {
       this.camera.aspect = window.innerWidth / window.innerHeight;
       this.camera.updateProjectionMatrix();
@@ -50,24 +61,32 @@ class Game {
 
     window.addEventListener('touchstart', e => {
       sound.init();
-      if (e.touches.length) { this.touch = { on: true, x: e.touches[0].clientX, y: e.touches[0].clientY }; }
+      if (e.touches.length) {
+        this.touch = { on: true, x: e.touches[0].clientX, y: e.touches[0].clientY };
+      }
     }, { passive: false });
     window.addEventListener('touchmove', e => {
-      if (!this.touch.on || !e.touches.length) return;
+      if (!this.touch.on || !e.touches.length || !this.started) return;
       e.preventDefault();
       const tx = e.touches[0].clientX, ty = e.touches[0].clientY;
       const sensX = (CONFIG.BOUNDS_X * 2.2) / Math.min(window.innerWidth, 420);
       const sensY = (CONFIG.BOUNDS_Y * 2.2) / Math.min(window.innerHeight, 650);
-      this.player.targetPos.x = THREE.MathUtils.clamp(this.player.targetPos.x + (tx - this.touch.x) * sensX, -CONFIG.BOUNDS_X, CONFIG.BOUNDS_X);
-      this.player.targetPos.y = THREE.MathUtils.clamp(this.player.targetPos.y - (ty - this.touch.y) * sensY, -CONFIG.BOUNDS_Y, CONFIG.BOUNDS_Y);
+      this.player.targetPos.x = THREE.MathUtils.clamp(
+        this.player.targetPos.x + (tx - this.touch.x) * sensX, -CONFIG.BOUNDS_X, CONFIG.BOUNDS_X
+      );
+      this.player.targetPos.y = THREE.MathUtils.clamp(
+        this.player.targetPos.y - (ty - this.touch.y) * sensY, -CONFIG.BOUNDS_Y, CONFIG.BOUNDS_Y
+      );
       this.touch.x = tx; this.touch.y = ty;
     }, { passive: false });
     window.addEventListener('touchend', () => { this.touch.on = false; });
-    window.addEventListener('pointerdown', () => sound.init());
+
     document.getElementById('retry-btn').addEventListener('click', () => {
-      this.over = false; this.score = 0; this.kills = 0; this.combo = 0; this.maxCombo = 0;
+      this.over = false; this.started = false;
+      this.score = 0; this.kills = 0; this.combo = 0; this.maxCombo = 0;
       this.player.reset(); this.world.reset();
       document.getElementById('result-screen').classList.add('hidden');
+      document.getElementById('start-screen').classList.remove('hidden');
     });
   }
 
@@ -94,7 +113,11 @@ class Game {
         const o = this.world.obstacles[j];
         if (b.mesh.position.distanceTo(o.mesh.position) < o.r) {
           hit = true;
-          if (!o.indest && --o.hp <= 0) { this.world.boom(o.mesh.position, 0xf39c12, false); this.scene.remove(o.mesh); this.world.obstacles.splice(j, 1); }
+          if (!o.indest && --o.hp <= 0) {
+            this.world.boom(o.mesh.position, 0xf39c12, false);
+            this.scene.remove(o.mesh);
+            this.world.obstacles.splice(j, 1);
+          }
           break;
         }
       }
@@ -102,12 +125,19 @@ class Game {
         for (const e of this.world.enemies) {
           if (e.alive && b.mesh.position.distanceTo(e.mesh.position) < 2.6) {
             hit = true;
-            if (--e.hp <= 0) { e.alive = false; this.world.boom(e.mesh.position, 0x0088ee, false); this.kill(100, false); }
+            if (--e.hp <= 0) {
+              e.alive = false;
+              this.world.boom(e.mesh.position, 0x0088ee, false);
+              this.kill(100, false);
+            }
             break;
           }
         }
       }
-      if (!hit && b.mesh.position.z < CONFIG.BOSS_Z + 80) { hit = true; this.world.boss.hp = Math.max(0, this.world.boss.hp - 4); }
+      if (!hit && b.mesh.position.z < CONFIG.BOSS_Z + 80) {
+        hit = true;
+        this.world.boss.hp = Math.max(0, this.world.boss.hp - 4);
+      }
       if (hit) { this.scene.remove(b.mesh); this.player.bullets.splice(i, 1); }
     }
 
@@ -116,20 +146,43 @@ class Game {
       let ex = false;
       for (const e of this.world.enemies) {
         if (e.alive && m.mesh.position.distanceTo(e.mesh.position) < 4.5) {
-          e.alive = false; ex = true; this.world.boom(e.mesh.position, 0xff6600, true); this.kill(250, true);
+          e.alive = false; ex = true;
+          this.world.boom(e.mesh.position, 0xff6600, true);
+          this.kill(250, true);
         }
       }
-      if (ex) { this.scene.remove(m.mesh); this.scene.remove(m.line); this.player.missiles.splice(i, 1); }
+      if (ex) {
+        this.scene.remove(m.mesh);
+        this.scene.remove(m.line);
+        this.player.missiles.splice(i, 1);
+      }
     }
 
-    for (const o of this.world.obstacles) if (pPos.distanceTo(o.mesh.position) < o.r + 1.2 && this.player.damage(CONFIG.DMG_OBSTACLE)) this.hurtFX();
-    for (const bp of this.world.bossShots) if (pPos.distanceTo(bp.mesh.position) < bp.r + 1.2 && this.player.damage(CONFIG.DMG_BOSS)) this.hurtFX();
-    for (const e of this.world.enemies) if (e.alive && pPos.distanceTo(e.mesh.position) < 2.6) { e.alive = false; if (this.player.damage(CONFIG.DMG_ENEMY)) this.hurtFX(); }
-    for (const r of this.world.rings) if (!r.passed && pPos.distanceTo(r.mesh.position) < 4.8) { r.passed = true; this.player.boost = CONFIG.BOOST_TIME; sound.boost(); this.score += 300; }
+    for (const o of this.world.obstacles) {
+      if (pPos.distanceTo(o.mesh.position) < o.r + 1.2 && this.player.damage(CONFIG.DMG_OBSTACLE)) this.hurtFX();
+    }
+    for (const bp of this.world.bossShots) {
+      if (pPos.distanceTo(bp.mesh.position) < bp.r + 1.2 && this.player.damage(CONFIG.DMG_BOSS)) this.hurtFX();
+    }
+    for (const e of this.world.enemies) {
+      if (e.alive && pPos.distanceTo(e.mesh.position) < 2.6) {
+        e.alive = false;
+        if (this.player.damage(CONFIG.DMG_ENEMY)) this.hurtFX();
+      }
+    }
+    for (const r of this.world.rings) {
+      if (!r.passed && pPos.distanceTo(r.mesh.position) < 4.8) {
+        r.passed = true;
+        this.player.boost = CONFIG.BOOST_TIME;
+        sound.boost();
+        this.score += 300;
+      }
+    }
 
     if (this.player.hp <= 0 && !this.over) {
       this.over = true;
-      document.getElementById('res-rank').textContent = this.score >= 15000 ? 'S' : this.score >= 8000 ? 'A' : this.score >= 3500 ? 'B' : 'C';
+      const rk = this.score >= 15000 ? 'S' : this.score >= 8000 ? 'A' : this.score >= 3500 ? 'B' : 'C';
+      document.getElementById('res-rank').textContent = rk;
       document.getElementById('res-score').textContent = this.score.toLocaleString();
       document.getElementById('res-kills').textContent = this.kills;
       document.getElementById('res-combo').textContent = this.maxCombo;
@@ -145,27 +198,21 @@ class Game {
     const ret = document.getElementById('center-reticle');
     ret.style.left = `${(aimPos.x * 0.5 + 0.5) * window.innerWidth}px`;
     ret.style.top = `${(-aimPos.y * 0.5 + 0.5) * window.innerHeight}px`;
-
-    const layer = document.getElementById('lockon-markers');
-    layer.innerHTML = '';
-    const full = this.player.locked.length >= CONFIG.MISSILE_MAX;
-    for (const t of this.player.locked) {
-      const pr = t.mesh.position.clone().project(this.camera);
-      if (pr.z > 1) continue;
-      const el = document.createElement('div');
-      el.className = `lock-marker ${full ? 'full-lock' : ''}`;
-      el.style.left = `${(pr.x * 0.5 + 0.5) * window.innerWidth}px`;
-      el.style.top = `${(-pr.y * 0.5 + 0.5) * window.innerHeight}px`;
-      layer.appendChild(el);
-    }
   }
 
   loop(now) {
     requestAnimationFrame(this.loop.bind(this));
     const dt = Math.min(0.05, (now - this.last) / 1000);
     this.last = now;
-    if (this.over) return;
-    if (this.world.hitStop > 0) { this.world.hitStop -= dt; this.renderer.render(this.scene, this.camera); return; }
+    if (!this.started || this.over) {
+      this.renderer.render(this.scene, this.camera);
+      return;
+    }
+    if (this.world.hitStop > 0) {
+      this.world.hitStop -= dt;
+      this.renderer.render(this.scene, this.camera);
+      return;
+    }
     if (this.comboT > 0 && (this.comboT -= dt) <= 0) this.combo = 0;
 
     const spd = this.player.speed();
