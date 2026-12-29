@@ -12,9 +12,11 @@ body, html { width: 100%; height: 100%; overflow: hidden; background: #eef3f9; f
 #player-hp-fill { width: 100%; height: 100%; background: linear-gradient(90deg, #0088ee, #00cc88); transition: width 0.1s; }
 
 #reticle-layer { position: fixed; inset: 0; z-index: 8; pointer-events: none; }
-#center-reticle { position: absolute; width: 20px; height: 20px; border: 1.5px solid rgba(0, 120, 220, 0.65); border-radius: 50%; transform: translate(-50%, -50%); }
-.lock-marker { position: absolute; width: 22px; height: 22px; border: 1.5px solid rgba(255, 130, 0, 0.75); transform: translate(-50%, -50%) rotate(45deg); }
-.lock-marker.full-lock { border-color: rgba(230, 30, 80, 0.9); transform: translate(-50%, -50%) rotate(45deg) scale(1.1); }
+#center-reticle { position: absolute; width: 18px; height: 18px; border: 1.5px solid rgba(0, 120, 220, 0.5); border-radius: 50%; transform: translate(-50%, -50%); }
+
+/* ロックオン枠を薄く・控えめに調整 */
+.lock-marker { position: absolute; width: 20px; height: 20px; border: 1px solid rgba(255, 120, 0, 0.38); transform: translate(-50%, -50%) rotate(45deg); }
+.lock-marker.full-lock { border-color: rgba(230, 30, 80, 0.55); transform: translate(-50%, -50%) rotate(45deg) scale(1.08); }
 
 #damage-flash { position: fixed; inset: 0; z-index: 9; pointer-events: none; background: rgba(255, 20, 50, 0.35); opacity: 0; transition: opacity 0.12s; }
 
