@@ -22,16 +22,27 @@ export class PlayerSystem {
     const g = new THREE.Group();
     const bodyGeo = new THREE.ConeGeometry(0.9, 3.6, 6);
     bodyGeo.rotateX(-Math.PI / 2);
-    g.add(new THREE.Mesh(bodyGeo, new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0x112244, metalness: 0.6, roughness: 0.2 })));
+    g.add(new THREE.Mesh(bodyGeo, new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.6, roughness: 0.25 })));
 
     const wing = new THREE.Mesh(
       new THREE.BoxGeometry(4.6, 0.14, 1.3),
-      new THREE.MeshStandardMaterial({ color: 0x00ccff, emissive: 0x0055aa })
+      new THREE.MeshStandardMaterial({ color: 0x0088ee, emissive: 0x003377 })
     );
     wing.position.z = 0.4;
     g.add(wing);
 
-    this.thruster = new THREE.Mesh(new THREE.SphereGeometry(0.45, 8, 8), new THREE.MeshBasicMaterial({ color: 0x00ffff }));
+    // 左右の2口砲門パーツ
+    const gunGeo = new THREE.CylinderGeometry(0.16, 0.16, 1.6, 6);
+    gunGeo.rotateX(Math.PI / 2);
+    const gunMat = new THREE.MeshBasicMaterial({ color: 0x0055cc });
+    const leftGun = new THREE.Mesh(gunGeo, gunMat);
+    leftGun.position.set(-1.2, -0.05, -0.4);
+    const rightGun = new THREE.Mesh(gunGeo, gunMat);
+    rightGun.position.set(1.2, -0.05, -0.4);
+    g.add(leftGun);
+    g.add(rightGun);
+
+    this.thruster = new THREE.Mesh(new THREE.SphereGeometry(0.45, 8, 8), new THREE.MeshBasicMaterial({ color: 0x00aaff }));
     this.thruster.position.z = 1.9;
     g.add(this.thruster);
     return g;
@@ -94,7 +105,7 @@ export class PlayerSystem {
     this.camera.updateProjectionMatrix();
 
     if ((this.bulletTimer -= dt) <= 0) {
-      this.bulletTimer = CONFIG.BULLET_RATE;
+      this.bulletTimer = CONFIG.BULLET_RATE * 1.3; // 2口になった分バランス調整
       this.shoot(enemies);
     }
 
@@ -134,12 +145,21 @@ export class PlayerSystem {
       const ang = fwd.angleTo(to.normalize());
       if (ang < CONFIG.BULLET_ANGLE && ang < bestAng) { bestAng = ang; best = e; }
     }
-    const dir = best ? best.mesh.position.clone().sub(this.mesh.position).normalize() : fwd;
-    const mesh = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.28, 2.8), new THREE.MeshBasicMaterial({ color: 0x00ffff }));
-    mesh.position.copy(this.mesh.position).add(new THREE.Vector3(0, 0, -2));
-    mesh.lookAt(mesh.position.clone().add(dir));
-    this.scene.add(mesh);
-    this.bullets.push({ mesh, dir, life: 1.2 });
+
+    // 左右2口から同時発射
+    const offsets = new Array(-1.2, 1.2);
+    const geo = new THREE.BoxGeometry(0.24, 0.24, 2.8);
+    const mat = new THREE.MeshBasicMaterial({ color: 0x0066ff });
+
+    for (const ox of offsets) {
+      const spawnPos = this.mesh.position.clone().add(new THREE.Vector3(ox, 0, -1.8));
+      const dir = best ? best.mesh.position.clone().sub(spawnPos).normalize() : fwd;
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.position.copy(spawnPos);
+      mesh.lookAt(mesh.position.clone().add(dir));
+      this.scene.add(mesh);
+      this.bullets.push({ mesh, dir, life: 1.2 });
+    }
   }
 
   scanTargets(enemies) {
@@ -171,12 +191,12 @@ export class PlayerSystem {
       const out = new THREE.Vector3(Math.sin(ang) * 1.4, 0.35 + (idx % 2) * 0.35, -0.5).normalize();
       const geo = new THREE.ConeGeometry(0.36, 2.0, 5);
       geo.rotateX(-Math.PI / 2);
-      const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: 0xffcc00 }));
+      const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: 0xff8800 }));
       mesh.position.copy(this.mesh.position).add(new THREE.Vector3(side * 1.8, 0, -1));
       this.scene.add(mesh);
 
       const pts = new Array(mesh.position.clone(), mesh.position.clone());
-      const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: 0xff7700 }));
+      const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: 0xff5500 }));
       this.scene.add(line);
       this.missiles.push({ mesh, line, pts, target, vel: out.multiplyScalar(CONFIG.MISSILE_SPEED), age: 0, life: 3.0 });
     });
