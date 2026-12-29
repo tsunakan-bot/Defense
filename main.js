@@ -5,16 +5,16 @@ import { WorldManager } from './entities.js';
 class Game {
   constructor() {
     this.scene = new THREE.Scene();
-    this.scene.fog = new THREE.FogExp2(0x050811, 0.0024);
-    this.camera = new THREE.PerspectiveCamera(74, window.innerWidth / window.innerHeight, 0.1, 600);
+    this.scene.fog = new THREE.FogExp2(0x070d1d, 0.0021);
+    this.camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 600);
     this.renderer = new THREE.WebGLRenderer({ antialias: true });
     this.renderer.setSize(window.innerWidth, window.innerHeight);
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     document.getElementById('game-container').appendChild(this.renderer.domElement);
 
-    this.scene.add(new THREE.AmbientLight(0x6688cc, 1.4));
-    const dl = new THREE.DirectionalLight(0xffffff, 2.0);
-    dl.position.set(15, 30, 20);
+    this.scene.add(new THREE.AmbientLight(0x88aadd, 1.6));
+    const dl = new THREE.DirectionalLight(0xffffff, 2.2);
+    dl.position.set(15, 35, 25);
     this.scene.add(dl);
 
     this.player = new PlayerSystem(this.scene, this.camera);
@@ -55,8 +55,10 @@ class Game {
       if (!this.touch.on || !e.touches.length) return;
       e.preventDefault();
       const tx = e.touches[0].clientX, ty = e.touches[0].clientY;
-      this.player.mesh.position.x = THREE.MathUtils.clamp(this.player.mesh.position.x + (tx - this.touch.x) * 0.095, -CONFIG.BOUNDS_X, CONFIG.BOUNDS_X);
-      this.player.mesh.position.y = THREE.MathUtils.clamp(this.player.mesh.position.y - (ty - this.touch.y) * 0.095, -CONFIG.BOUNDS_Y, CONFIG.BOUNDS_Y);
+      const sensX = (CONFIG.BOUNDS_X * 2.2) / Math.min(window.innerWidth, 420);
+      const sensY = (CONFIG.BOUNDS_Y * 2.2) / Math.min(window.innerHeight, 650);
+      this.player.targetPos.x = THREE.MathUtils.clamp(this.player.targetPos.x + (tx - this.touch.x) * sensX, -CONFIG.BOUNDS_X, CONFIG.BOUNDS_X);
+      this.player.targetPos.y = THREE.MathUtils.clamp(this.player.targetPos.y - (ty - this.touch.y) * sensY, -CONFIG.BOUNDS_Y, CONFIG.BOUNDS_Y);
       this.touch.x = tx; this.touch.y = ty;
     }, { passive: false });
     window.addEventListener('touchend', () => { this.touch.on = false; });
@@ -137,8 +139,11 @@ class Game {
   ui() {
     document.getElementById('boss-hp-fill').style.width = `${(this.world.boss.hp / this.world.boss.maxHp) * 100}%`;
     document.getElementById('player-hp-fill').style.width = `${(this.player.hp / CONFIG.MAX_HP) * 100}%`;
+
+    const aimPos = this.player.mesh.position.clone().add(new THREE.Vector3(0, 0, -60)).project(this.camera);
     const ret = document.getElementById('center-reticle');
-    ret.style.left = `${window.innerWidth / 2}px`; ret.style.top = `${window.innerHeight / 2}px`;
+    ret.style.left = `${(aimPos.x * 0.5 + 0.5) * window.innerWidth}px`;
+    ret.style.top = `${(-aimPos.y * 0.5 + 0.5) * window.innerHeight}px`;
 
     const layer = document.getElementById('lockon-markers');
     layer.innerHTML = '';
