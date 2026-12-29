@@ -5,15 +5,16 @@ import { WorldManager } from './entities.js';
 class Game {
   constructor() {
     this.scene = new THREE.Scene();
-    this.scene.fog = new THREE.FogExp2(0x070d1d, 0.0021);
+    this.scene.background = new THREE.Color(0xeef3f9);
+    this.scene.fog = new THREE.FogExp2(0xeef3f9, 0.0020);
     this.camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 600);
     this.renderer = new THREE.WebGLRenderer({ antialias: true });
     this.renderer.setSize(window.innerWidth, window.innerHeight);
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     document.getElementById('game-container').appendChild(this.renderer.domElement);
 
-    this.scene.add(new THREE.AmbientLight(0x88aadd, 1.6));
-    const dl = new THREE.DirectionalLight(0xffffff, 2.2);
+    this.scene.add(new THREE.AmbientLight(0xffffff, 1.3));
+    const dl = new THREE.DirectionalLight(0xffffff, 1.4);
     dl.position.set(15, 35, 25);
     this.scene.add(dl);
 
@@ -93,7 +94,7 @@ class Game {
         const o = this.world.obstacles[j];
         if (b.mesh.position.distanceTo(o.mesh.position) < o.r) {
           hit = true;
-          if (!o.indest && --o.hp <= 0) { this.world.boom(o.mesh.position, 0xffaa44, false); this.scene.remove(o.mesh); this.world.obstacles.splice(j, 1); }
+          if (!o.indest && --o.hp <= 0) { this.world.boom(o.mesh.position, 0xf39c12, false); this.scene.remove(o.mesh); this.world.obstacles.splice(j, 1); }
           break;
         }
       }
@@ -101,7 +102,7 @@ class Game {
         for (const e of this.world.enemies) {
           if (e.alive && b.mesh.position.distanceTo(e.mesh.position) < 2.6) {
             hit = true;
-            if (--e.hp <= 0) { e.alive = false; this.world.boom(e.mesh.position, 0x00ffff, false); this.kill(100, false); }
+            if (--e.hp <= 0) { e.alive = false; this.world.boom(e.mesh.position, 0x0088ee, false); this.kill(100, false); }
             break;
           }
         }
@@ -115,7 +116,7 @@ class Game {
       let ex = false;
       for (const e of this.world.enemies) {
         if (e.alive && m.mesh.position.distanceTo(e.mesh.position) < 4.5) {
-          e.alive = false; ex = true; this.world.boom(e.mesh.position, 0xffaa00, true); this.kill(250, true);
+          e.alive = false; ex = true; this.world.boom(e.mesh.position, 0xff6600, true); this.kill(250, true);
         }
       }
       if (ex) { this.scene.remove(m.mesh); this.scene.remove(m.line); this.player.missiles.splice(i, 1); }
