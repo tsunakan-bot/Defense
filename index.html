@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
-  <title>3D Rail Shooter</title>
+  <title>3D Danmaku Shooter</title>
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
@@ -11,15 +11,15 @@
 
   <div id="start-screen">
     <div class="result-box">
-      <h2>SELECT VIEW</h2>
-      <button id="btn-first" class="view-btn">1ST PERSON</button>
-      <button id="btn-third" class="view-btn">3RD PERSON</button>
+      <h2>幻想郷立体弾幕</h2>
+      <button id="btn-first" class="view-btn">一人称視点 (1ST)</button>
+      <button id="btn-third" class="view-btn">三人称視点 (3RD)</button>
     </div>
   </div>
 
   <div id="hud">
     <div id="boss-ui">
-      <div class="boss-title">COLOSSUS CORE</div>
+      <div class="boss-title">符「境界の巨大魔法陣」</div>
       <div class="boss-bar-bg"><div id="boss-hp-fill"></div></div>
     </div>
   </div>
@@ -32,12 +32,12 @@
 
   <div id="result-screen" class="hidden">
     <div class="result-box">
-      <h1>GAME OVER</h1>
-      <div class="result-row"><span>RANK</span><strong id="res-rank">A</strong></div>
-      <div class="result-row"><span>SCORE</span><strong id="res-score">0</strong></div>
-      <div class="result-row"><span>KILLS</span><strong id="res-kills">0</strong></div>
-      <div class="result-row"><span>MAX COMBO</span><strong id="res-combo">0</strong></div>
-      <button id="retry-btn">RETRY</button>
+      <h1>満身創痍</h1>
+      <div class="result-row"><span>評価</span><strong id="res-rank">優</strong></div>
+      <div class="result-row"><span>得点</span><strong id="res-score">0</strong></div>
+      <div class="result-row"><span>撃破数</span><strong id="res-kills">0</strong></div>
+      <div class="result-row"><span>最大連鎖</span><strong id="res-combo">0</strong></div>
+      <button id="retry-btn">再挑戦</button>
     </div>
   </div>
 
