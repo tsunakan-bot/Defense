@@ -311,3 +311,10 @@ class Game {
     const speed = this.player.getCurrentSpeed();
     this.player.update(rawDt, this.input, this.entities.enemies);
     this.entities.update(rawDt, speed, this.player.mesh.position);
+    this.effects.update(rawDt, speed);
+    this.checkCollisions();
+    this.updateUI();
+    this.renderer.render(this.scene, this.camera);
+  }
+}
+new Game();
