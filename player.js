@@ -9,6 +9,7 @@ export class PlayerSystem {
     this.boost = 0;
     this.bulletTimer = 0;
     this.missileCd = 0;
+    this.targetPos = new THREE.Vector2(0, 0);
     this.locked = new Array();
     this.bullets = new Array();
     this.missiles = new Array();
@@ -21,16 +22,16 @@ export class PlayerSystem {
     const g = new THREE.Group();
     const bodyGeo = new THREE.ConeGeometry(0.9, 3.6, 6);
     bodyGeo.rotateX(-Math.PI / 2);
-    g.add(new THREE.Mesh(bodyGeo, new THREE.MeshStandardMaterial({ color: 0xddeeff, metalness: 0.7, roughness: 0.25 })));
+    g.add(new THREE.Mesh(bodyGeo, new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0x112244, metalness: 0.6, roughness: 0.2 })));
 
     const wing = new THREE.Mesh(
-      new THREE.BoxGeometry(4.4, 0.12, 1.3),
-      new THREE.MeshStandardMaterial({ color: 0x00aaff, emissive: 0x003366 })
+      new THREE.BoxGeometry(4.6, 0.14, 1.3),
+      new THREE.MeshStandardMaterial({ color: 0x00ccff, emissive: 0x0055aa })
     );
     wing.position.z = 0.4;
     g.add(wing);
 
-    this.thruster = new THREE.Mesh(new THREE.SphereGeometry(0.42, 8, 8), new THREE.MeshBasicMaterial({ color: 0x00ffff }));
+    this.thruster = new THREE.Mesh(new THREE.SphereGeometry(0.45, 8, 8), new THREE.MeshBasicMaterial({ color: 0x00ffff }));
     this.thruster.position.z = 1.9;
     g.add(this.thruster);
     return g;
@@ -40,6 +41,7 @@ export class PlayerSystem {
     this.hp = CONFIG.MAX_HP;
     this.inv = 0;
     this.boost = 0;
+    this.targetPos.set(0, 0);
     this.mesh.position.set(0, 0, 0);
     this.locked = new Array();
     this.bullets.forEach(b => this.scene.remove(b.mesh));
@@ -68,19 +70,27 @@ export class PlayerSystem {
 
     const mx = (input.right ? 1 : 0) - (input.left ? 1 : 0);
     const my = (input.up ? 1 : 0) - (input.down ? 1 : 0);
-    this.mesh.position.x = THREE.MathUtils.clamp(this.mesh.position.x + mx * CONFIG.PLAYER_SPEED * dt, -CONFIG.BOUNDS_X, CONFIG.BOUNDS_X);
-    this.mesh.position.y = THREE.MathUtils.clamp(this.mesh.position.y + my * CONFIG.PLAYER_SPEED * dt, -CONFIG.BOUNDS_Y, CONFIG.BOUNDS_Y);
+    this.targetPos.x = THREE.MathUtils.clamp(this.targetPos.x + mx * CONFIG.PLAYER_SPEED * 1.2 * dt, -CONFIG.BOUNDS_X, CONFIG.BOUNDS_X);
+    this.targetPos.y = THREE.MathUtils.clamp(this.targetPos.y + my * CONFIG.PLAYER_SPEED * 1.2 * dt, -CONFIG.BOUNDS_Y, CONFIG.BOUNDS_Y);
 
-    this.mesh.rotation.z = THREE.MathUtils.lerp(this.mesh.rotation.z, -mx * 0.55, 10 * dt);
-    this.mesh.rotation.x = THREE.MathUtils.lerp(this.mesh.rotation.x, my * 0.3, 10 * dt);
+    const prevX = this.mesh.position.x;
+    const prevY = this.mesh.position.y;
+    this.mesh.position.x = THREE.MathUtils.lerp(this.mesh.position.x, this.targetPos.x, 16 * dt);
+    this.mesh.position.y = THREE.MathUtils.lerp(this.mesh.position.y, this.targetPos.y, 16 * dt);
+
+    const vx = (this.mesh.position.x - prevX) / Math.max(0.001, dt);
+    const vy = (this.mesh.position.y - prevY) / Math.max(0.001, dt);
+    this.mesh.rotation.z = THREE.MathUtils.lerp(this.mesh.rotation.z, THREE.MathUtils.clamp(-vx * 0.02, -0.7, 0.7), 12 * dt);
+    this.mesh.rotation.x = THREE.MathUtils.lerp(this.mesh.rotation.x, THREE.MathUtils.clamp(vy * 0.015, -0.4, 0.4), 12 * dt);
+
     this.mesh.visible = this.inv <= 0 || Math.floor(this.inv * 20) % 2 === 0;
-    this.thruster.scale.setScalar(this.boost > 0 ? 1.8 : 1.0 + Math.random() * 0.3);
+    this.thruster.scale.setScalar(this.boost > 0 ? 1.9 : 1.0 + Math.random() * 0.3);
 
-    this.camera.position.x = THREE.MathUtils.lerp(this.camera.position.x, this.mesh.position.x * 0.72, 8 * dt);
-    this.camera.position.y = THREE.MathUtils.lerp(this.camera.position.y, this.mesh.position.y * 0.72 + 2.8, 8 * dt);
-    this.camera.position.z = 14;
+    this.camera.position.x = THREE.MathUtils.lerp(this.camera.position.x, this.mesh.position.x * 0.65, 10 * dt);
+    this.camera.position.y = THREE.MathUtils.lerp(this.camera.position.y, this.mesh.position.y * 0.65 + 3.2, 10 * dt);
+    this.camera.position.z = 15;
     this.camera.lookAt(this.mesh.position.x * 0.85, this.mesh.position.y * 0.85, -45);
-    this.camera.fov = THREE.MathUtils.lerp(this.camera.fov, this.boost > 0 ? 86 : 74, 6 * dt);
+    this.camera.fov = THREE.MathUtils.lerp(this.camera.fov, this.boost > 0 ? 86 : 75, 6 * dt);
     this.camera.updateProjectionMatrix();
 
     if ((this.bulletTimer -= dt) <= 0) {
@@ -125,7 +135,7 @@ export class PlayerSystem {
       if (ang < CONFIG.BULLET_ANGLE && ang < bestAng) { bestAng = ang; best = e; }
     }
     const dir = best ? best.mesh.position.clone().sub(this.mesh.position).normalize() : fwd;
-    const mesh = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.22, 2.4), new THREE.MeshBasicMaterial({ color: 0x00ffff }));
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.28, 2.8), new THREE.MeshBasicMaterial({ color: 0x00ffff }));
     mesh.position.copy(this.mesh.position).add(new THREE.Vector3(0, 0, -2));
     mesh.lookAt(mesh.position.clone().add(dir));
     this.scene.add(mesh);
@@ -159,14 +169,14 @@ export class PlayerSystem {
       const side = idx % 2 === 0 ? 1 : -1;
       const ang = (0.65 + (idx % 3) * 0.25) * side;
       const out = new THREE.Vector3(Math.sin(ang) * 1.4, 0.35 + (idx % 2) * 0.35, -0.5).normalize();
-      const geo = new THREE.ConeGeometry(0.32, 1.8, 5);
+      const geo = new THREE.ConeGeometry(0.36, 2.0, 5);
       geo.rotateX(-Math.PI / 2);
-      const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: 0xffaa00 }));
+      const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: 0xffcc00 }));
       mesh.position.copy(this.mesh.position).add(new THREE.Vector3(side * 1.8, 0, -1));
       this.scene.add(mesh);
 
       const pts = new Array(mesh.position.clone(), mesh.position.clone());
-      const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: 0xff6600 }));
+      const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: 0xff7700 }));
       this.scene.add(line);
       this.missiles.push({ mesh, line, pts, target, vel: out.multiplyScalar(CONFIG.MISSILE_SPEED), age: 0, life: 3.0 });
     });
