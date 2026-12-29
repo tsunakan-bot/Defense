@@ -1,299 +1,174 @@
-import * as THREE from 'https://unpkg.com';
 import { CONFIG } from './config.js';
 
-export class EntityManager {
-  constructor(scene) {
+export class WorldManager {
+  constructor(scene, camera) {
     this.scene = scene;
-    this.enemies = [];
-    this.obstacles = [];
-    this.rings = [];
-    this.bossProjectiles = [];
+    this.camera = camera;
+    this.enemies = new Array();
+    this.obstacles = new Array();
+    this.rings = new Array();
+    this.bossShots = new Array();
+    this.explosions = new Array();
+    this.enemyT = 0;
+    this.obsT = 0;
+    this.ringT = 2.0;
+    this.shake = 0;
+    this.hitStop = 0;
 
-    this.enemyTimer = 0;
-    this.obstacleTimer = 0;
-    this.ringTimer = 2.0;
-
-    this.boss = this.createColossusBoss();
+    this.boss = this.buildBoss();
     this.scene.add(this.boss.mesh);
+    this.lines = this.buildSpeedLines();
+    this.scene.add(this.lines);
   }
 
-  createColossusBoss() {
-    const group = new THREE.Group();
+  buildBoss() {
+    const g = new THREE.Group();
+    g.add(new THREE.Mesh(
+      new THREE.OctahedronGeometry(78, 1),
+      new THREE.MeshStandardMaterial({ color: 0x2a1025, emissive: 0x440018, roughness: 0.4, metalness: 0.8 })
+    ));
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(115, 6, 8, 32), new THREE.MeshBasicMaterial({ color: 0xff2255 }));
+    g.add(ring);
+    g.position.set(0, 10, CONFIG.BOSS_Z);
+    return { mesh: g, ring, hp: CONFIG.BOSS_HP, maxHp: CONFIG.BOSS_HP, timer: 2.2, pat: 0 };
+  }
 
-    // 背景のようにそびえ立つ超巨大コア構造物
-    const coreGeo = new THREE.OctahedronGeometry(78, 1);
-    const coreMat = new THREE.MeshStandardMaterial({
-      color: 0x2a1025,
-      emissive: 0x440018,
-      roughness: 0.4,
-      metalness: 0.8,
-      wireframe: false
-    });
-    const coreMesh = new THREE.Mesh(coreGeo, coreMat);
-    group.add(coreMesh);
-
-    const ringGeo = new THREE.TorusGeometry(115, 6, 8, 32);
-    const ringMat = new THREE.MeshBasicMaterial({ color: 0xff2255 });
-    const outerRing = new THREE.Mesh(ringGeo, ringMat);
-    group.add(outerRing);
-
-    group.position.set(0, 10, CONFIG.BOSS_Z);
-
-    return {
-      mesh: group,
-      outerRing,
-      hp: CONFIG.BOSS_MAX_HP,
-      maxHp: CONFIG.BOSS_MAX_HP,
-      attackTimer: 2.2,
-      patternIndex: 0
-    };
+  buildSpeedLines() {
+    const count = 120;
+    const pos = new Float32Array(count * 6);
+    for (let i = 0; i < count; i++) {
+      const x = (Math.random() - 0.5) * 90, y = (Math.random() - 0.5) * 60, z = -Math.random() * 320;
+      pos[i * 6] = x; pos[i * 6 + 1] = y; pos[i * 6 + 2] = z;
+      pos[i * 6 + 3] = x; pos[i * 6 + 4] = y; pos[i * 6 + 5] = z - 16;
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    return new THREE.LineSegments(geo, new THREE.LineBasicMaterial({ color: 0x66ddff, transparent: true, opacity: 0.45 }));
   }
 
   reset() {
     this.enemies.forEach(e => this.scene.remove(e.mesh));
     this.obstacles.forEach(o => this.scene.remove(o.mesh));
     this.rings.forEach(r => this.scene.remove(r.mesh));
-    this.bossProjectiles.forEach(p => this.scene.remove(p.mesh));
-
-    this.enemies = [];
-    this.obstacles = [];
-    this.rings = [];
-    this.bossProjectiles = [];
-
-    this.boss.hp = CONFIG.BOSS_MAX_HP;
-    this.boss.attackTimer = 2.0;
+    this.bossShots.forEach(p => this.scene.remove(p.mesh));
+    this.enemies = new Array(); this.obstacles = new Array(); this.rings = new Array(); this.bossShots = new Array();
+    this.boss.hp = CONFIG.BOSS_HP;
+    this.boss.timer = 2.0;
   }
 
-  update(dt, forwardSpeed, playerPos) {
-    // 敵の編隊スポーン（高密度・多パターン）
-    this.enemyTimer -= dt;
-    if (this.enemyTimer <= 0) {
-      this.enemyTimer = CONFIG.ENEMY_SPAWN_INTERVAL;
-      this.spawnEnemyWave();
+  boom(pos, color, big) {
+    const n = big ? 16 : 7;
+    const geo = new THREE.BoxGeometry(big ? 0.9 : 0.5, big ? 0.9 : 0.5, big ? 0.9 : 0.5);
+    const mat = new THREE.MeshBasicMaterial({ color });
+    for (let i = 0; i < n; i++) {
+      const m = new THREE.Mesh(geo, mat);
+      m.position.copy(pos);
+      const s = big ? 45 : 24;
+      this.scene.add(m);
+      this.explosions.push({ m, v: new THREE.Vector3((Math.random() - 0.5) * s, (Math.random() - 0.5) * s, (Math.random() - 0.5) * s), life: big ? 0.5 : 0.3 });
     }
-
-    // 障害物スポーン（破壊不能の割合多め）
-    this.obstacleTimer -= dt;
-    if (this.obstacleTimer <= 0) {
-      this.obstacleTimer = CONFIG.OBSTACLE_SPAWN_INTERVAL;
-      this.spawnObstacle();
-    }
-
-    // 加速リングスポーン
-    this.ringTimer -= dt;
-    if (this.ringTimer <= 0) {
-      this.ringTimer = CONFIG.RING_SPAWN_INTERVAL;
-      this.spawnRing();
-    }
-
-    this.updateEnemies(dt, forwardSpeed);
-    this.updateObstacles(dt, forwardSpeed);
-    this.updateRings(dt, forwardSpeed);
-    this.updateBoss(dt, forwardSpeed, playerPos);
+    if (big) { this.shake = Math.max(this.shake, 0.85); this.hitStop = 0.032; }
   }
 
-  spawnEnemyWave() {
-    const patterns = ['v_formation', 'line', 'cluster', 'evasive'];
-    const pattern = patterns[Math.floor(Math.random() * patterns.length)];
-    const count = 4 + Math.floor(Math.random() * 3); // 4〜6体の塊でミサイルロック対象に最適
-    const baseX = (Math.random() - 0.5) * 32;
-    const baseY = (Math.random() - 0.5) * 16;
+  update(dt, spd, pPos) {
+    if ((this.enemyT -= dt) <= 0) { this.enemyT = CONFIG.SPAWN_ENEMY; this.spawnWave(); }
+    if ((this.obsT -= dt) <= 0) { this.obsT = CONFIG.SPAWN_OBS; this.spawnObs(); }
+    if ((this.ringT -= dt) <= 0) { this.ringT = CONFIG.SPAWN_RING; this.spawnRing(); }
 
-    for (let i = 0; i < count; i++) {
-      const geo = new THREE.TetrahedronGeometry(1.65);
-      const mat = new THREE.MeshStandardMaterial({
-        color: 0xff4466,
-        emissive: 0x550011
-      });
-      const mesh = new THREE.Mesh(geo, mat);
+    for (let i = this.enemies.length - 1; i >= 0; i--) {
+      const e = this.enemies[i];
+      e.mesh.position.z += spd * 0.82 * dt;
+      e.mesh.rotation.x += 2.5 * dt; e.mesh.rotation.y += 3.0 * dt;
+      if (e.evade) { e.phase += 3.5 * dt; e.mesh.position.x += Math.cos(e.phase) * 14 * dt; }
+      if (!e.alive || e.mesh.position.z > 20) { this.scene.remove(e.mesh); this.enemies.splice(i, 1); }
+    }
 
-      let offsetX = 0;
-      let offsetY = 0;
-      let offsetZ = -i * 6;
+    for (let i = this.obstacles.length - 1; i >= 0; i--) {
+      const o = this.obstacles[i];
+      o.mesh.position.z += spd * dt;
+      if (o.mesh.position.z > 20) { this.scene.remove(o.mesh); this.obstacles.splice(i, 1); }
+    }
 
-      if (pattern === 'v_formation') {
-        const side = i % 2 === 0 ? 1 : -1;
-        const step = Math.ceil(i / 2);
-        offsetX = side * step * 4.2;
-        offsetY = step * 1.8;
-      } else if (pattern === 'line') {
-        offsetX = (i - count / 2) * 4.5;
-        offsetZ = 0;
-      } else if (pattern === 'cluster') {
-        offsetX = (Math.random() - 0.5) * 10;
-        offsetY = (Math.random() - 0.5) * 8;
-      }
+    for (let i = this.rings.length - 1; i >= 0; i--) {
+      const r = this.rings[i];
+      r.mesh.position.z += spd * dt; r.mesh.rotation.z += 2 * dt;
+      if (r.mesh.position.z > 20) { this.scene.remove(r.mesh); this.rings.splice(i, 1); }
+    }
 
-      mesh.position.set(
-        THREE.MathUtils.clamp(baseX + offsetX, -CONFIG.BOUNDS_X, CONFIG.BOUNDS_X),
-        THREE.MathUtils.clamp(baseY + offsetY, -CONFIG.BOUNDS_Y, CONFIG.BOUNDS_Y),
-        -310 + offsetZ
-      );
-      this.scene.add(mesh);
+    this.boss.mesh.rotation.y += 0.15 * dt;
+    this.boss.ring.rotation.z -= 0.4 * dt;
+    if ((this.boss.timer -= dt) <= 0) { this.boss.timer = 2.5; this.bossAttack(pPos); }
+    for (let i = this.bossShots.length - 1; i >= 0; i--) {
+      const p = this.bossShots[i];
+      p.mesh.position.addScaledVector(p.vel, dt);
+      p.mesh.position.z += spd * 0.45 * dt;
+      if (p.mesh.position.z > 20) { this.scene.remove(p.mesh); this.bossShots.splice(i, 1); }
+    }
 
-      this.enemies.push({
-        mesh,
-        hp: 3, // 通常弾3発、ミサイル1発で撃破
-        alive: true,
-        evasive: pattern === 'evasive' || Math.random() < 0.35,
-        phase: Math.random() * Math.PI * 2
-      });
+    const arr = this.lines.geometry.attributes.position.array;
+    for (let i = 0; i < arr.length; i += 6) {
+      arr[i + 2] += spd * 1.9 * dt; arr[i + 5] += spd * 1.9 * dt;
+      if (arr[i + 2] > 15) { arr[i + 2] = -330; arr[i + 5] = -346; }
+    }
+    this.lines.geometry.attributes.position.needsUpdate = true;
+
+    for (let i = this.explosions.length - 1; i >= 0; i--) {
+      const ex = this.explosions[i];
+      ex.m.position.addScaledVector(ex.v, dt);
+      ex.m.scale.setScalar(Math.max(0.01, (ex.life -= dt) * 2));
+      if (ex.life <= 0) { this.scene.remove(ex.m); this.explosions.splice(i, 1); }
+    }
+
+    if (this.shake > 0) {
+      this.camera.position.x += (Math.random() - 0.5) * this.shake;
+      this.camera.position.y += (Math.random() - 0.5) * this.shake;
+      this.shake = Math.max(0, this.shake - 3.5 * dt);
     }
   }
 
-  spawnObstacle() {
-    // 75%が破壊不能の硬質ブロック、25%が破壊可能ブロック
-    const indestructible = Math.random() < 0.75;
-    const isPillar = Math.random() < 0.45;
+  spawnWave() {
+    const cnt = 4 + Math.floor(Math.random() * 3);
+    const bx = (Math.random() - 0.5) * 30, by = (Math.random() - 0.5) * 15, pat = Math.floor(Math.random() * 3);
+    for (let i = 0; i < cnt; i++) {
+      const m = new THREE.Mesh(new THREE.TetrahedronGeometry(1.65), new THREE.MeshStandardMaterial({ color: 0xff4466, emissive: 0x550011 }));
+      let ox = 0, oy = 0, oz = -i * 6;
+      if (pat === 0) { ox = (i % 2 === 0 ? 1 : -1) * Math.ceil(i / 2) * 4.2; oy = Math.ceil(i / 2) * 1.6; }
+      else if (pat === 1) { ox = (i - cnt / 2) * 4.5; oz = 0; }
+      else { ox = (Math.random() - 0.5) * 10; oy = (Math.random() - 0.5) * 8; }
+      m.position.set(THREE.MathUtils.clamp(bx + ox, -CONFIG.BOUNDS_X, CONFIG.BOUNDS_X), THREE.MathUtils.clamp(by + oy, -CONFIG.BOUNDS_Y, CONFIG.BOUNDS_Y), -310 + oz);
+      this.scene.add(m);
+      this.enemies.push({ mesh: m, hp: 3, alive: true, evade: Math.random() < 0.35, phase: Math.random() * 6.28 });
+    }
+  }
 
-    const geo = isPillar
-      ? new THREE.BoxGeometry(3.4, 24, 3.4)
-      : new THREE.BoxGeometry(5.5, 5.5, 5.5);
-
-    const mat = new THREE.MeshStandardMaterial({
-      color: indestructible ? 0x3b4861 : 0xd97724,
-      emissive: indestructible ? 0x0a1020 : 0x331500,
-      roughness: 0.6,
-      metalness: indestructible ? 0.8 : 0.2
-    });
-
-    const mesh = new THREE.Mesh(geo, mat);
-    mesh.position.set(
-      (Math.random() - 0.5) * CONFIG.BOUNDS_X * 2.1,
-      isPillar ? 0 : (Math.random() - 0.5) * CONFIG.BOUNDS_Y * 2.0,
-      -320
+  spawnObs() {
+    const indest = Math.random() < 0.75, pillar = Math.random() < 0.45;
+    const m = new THREE.Mesh(
+      pillar ? new THREE.BoxGeometry(3.4, 24, 3.4) : new THREE.BoxGeometry(5.5, 5.5, 5.5),
+      new THREE.MeshStandardMaterial({ color: indest ? 0x3b4861 : 0xd97724, emissive: indest ? 0x0a1020 : 0x331500, roughness: 0.6, metalness: indest ? 0.8 : 0.2 })
     );
-    this.scene.add(mesh);
-
-    this.obstacles.push({
-      mesh,
-      indestructible,
-      hp: indestructible ? Infinity : 4,
-      radius: isPillar ? 2.6 : 3.6
-    });
+    m.position.set((Math.random() - 0.5) * CONFIG.BOUNDS_X * 2.1, pillar ? 0 : (Math.random() - 0.5) * CONFIG.BOUNDS_Y * 2.0, -320);
+    this.scene.add(m);
+    this.obstacles.push({ mesh: m, indest, hp: indest ? Infinity : 4, r: pillar ? 2.6 : 3.6 });
   }
 
   spawnRing() {
-    const geo = new THREE.TorusGeometry(4.2, 0.35, 8, 24);
-    const mat = new THREE.MeshBasicMaterial({ color: 0x00ffaa });
-    const mesh = new THREE.Mesh(geo, mat);
-    mesh.position.set(
-      (Math.random() - 0.5) * (CONFIG.BOUNDS_X * 1.4),
-      (Math.random() - 0.5) * (CONFIG.BOUNDS_Y * 1.4),
-      -300
-    );
-    this.scene.add(mesh);
-    this.rings.push({ mesh, passed: false });
+    const m = new THREE.Mesh(new THREE.TorusGeometry(4.2, 0.35, 8, 24), new THREE.MeshBasicMaterial({ color: 0x00ffaa }));
+    m.position.set((Math.random() - 0.5) * CONFIG.BOUNDS_X * 1.4, (Math.random() - 0.5) * CONFIG.BOUNDS_Y * 1.4, -300);
+    this.scene.add(m);
+    this.rings.push({ mesh: m, passed: false });
   }
 
-  updateEnemies(dt, forwardSpeed) {
-    for (let i = this.enemies.length - 1; i >= 0; i--) {
-      const e = this.enemies[i];
-      e.mesh.position.z += (forwardSpeed * 0.82) * dt;
-      e.mesh.rotation.x += 2.5 * dt;
-      e.mesh.rotation.y += 3.0 * dt;
-
-      if (e.evasive) {
-        e.phase += dt * 3.5;
-        e.mesh.position.x += Math.cos(e.phase) * 14 * dt;
-      }
-
-      if (!e.alive || e.mesh.position.z > 20) {
-        this.scene.remove(e.mesh);
-        this.enemies.splice(i, 1);
-      }
-    }
-  }
-
-  updateObstacles(dt, forwardSpeed) {
-    for (let i = this.obstacles.length - 1; i >= 0; i--) {
-      const o = this.obstacles[i];
-      o.mesh.position.z += forwardSpeed * dt;
-      if (o.mesh.position.z > 20) {
-        this.scene.remove(o.mesh);
-        this.obstacles.splice(i, 1);
-      }
-    }
-  }
-
-  updateRings(dt, forwardSpeed) {
-    for (let i = this.rings.length - 1; i >= 0; i--) {
-      const r = this.rings[i];
-      r.mesh.position.z += forwardSpeed * dt;
-      r.mesh.rotation.z += 2.0 * dt;
-      if (r.mesh.position.z > 20) {
-        this.scene.remove(r.mesh);
-        this.rings.splice(i, 1);
-      }
-    }
-  }
-
-  updateBoss(dt, forwardSpeed, playerPos) {
-    // 最背面でゆっくり回転・浮遊
-    this.boss.mesh.rotation.y += 0.15 * dt;
-    this.boss.outerRing.rotation.z -= 0.4 * dt;
-
-    this.boss.attackTimer -= dt;
-    if (this.boss.attackTimer <= 0) {
-      this.boss.attackTimer = 2.6;
-      this.triggerBossAttack(playerPos);
-    }
-
-    for (let i = this.bossProjectiles.length - 1; i >= 0; i--) {
-      const p = this.bossProjectiles[i];
-      p.mesh.position.addScaledVector(p.vel, dt);
-      p.mesh.position.z += forwardSpeed * 0.45 * dt;
-      p.mesh.rotation.x += 3 * dt;
-      p.mesh.rotation.y += 3 * dt;
-
-      if (p.mesh.position.z > 20) {
-        this.scene.remove(p.mesh);
-        this.bossProjectiles.splice(i, 1);
-      }
-    }
-  }
-
-  triggerBossAttack(playerPos) {
-    const pattern = this.boss.patternIndex % 3;
-    this.boss.patternIndex++;
-
-    if (pattern === 0) {
-      // パターン1：自機狙いの巨大デブリ障害物射出
-      for (let i = -1; i <= 1; i++) {
-        this.spawnBossDebris(
-          new THREE.Vector3(playerPos.x + i * 8, playerPos.y, 0),
-          145
-        );
-      }
-    } else if (pattern === 1) {
-      // パターン2：横一列の波状エネルギー弾幕
-      for (let i = -3; i <= 3; i++) {
-        this.spawnBossDebris(
-          new THREE.Vector3(i * 7.5, Math.sin(i) * 6, 0),
-          130
-        );
-      }
-    } else {
-      // パターン3：リング状の広範囲弾幕
-      const count = 8;
-      for (let i = 0; i < count; i++) {
-        const angle = (i / count) * Math.PI * 2;
-        this.spawnBossDebris(
-          new THREE.Vector3(Math.cos(angle) * 14, Math.sin(angle) * 9, 0),
-          135
-        );
-      }
-    }
-  }
-
-  spawnBossDebris(targetPos, speed) {
-    const geo = new THREE.DodecahedronGeometry(2.6);
-    const mat = new THREE.MeshBasicMaterial({ color: 0xff2266, wireframe: true });
-    const mesh = new THREE.Mesh(geo, mat);
-    mesh.position.set((Math.random() - 0.5) * 40, 10 + (Math.random() - 0.5) * 20, CONFIG.BOSS_Z + 40);
-    this.scene.add(mesh);
-
-    const vel = targetPos.clone().sub(mesh.position).normalize().multiplyScalar(speed);
-    this.bossProjectiles.push({ mesh, vel, radius: 2.5 });
+  bossAttack(pPos) {
+    const pat = this.boss.pat++ % 3;
+    const fire = (tx, ty) => {
+      const m = new THREE.Mesh(new THREE.DodecahedronGeometry(2.6), new THREE.MeshBasicMaterial({ color: 0xff2266, wireframe: true }));
+      m.position.set((Math.random() - 0.5) * 40, 10 + (Math.random() - 0.5) * 20, CONFIG.BOSS_Z + 40);
+      this.scene.add(m);
+      this.bossShots.push({ mesh: m, vel: new THREE.Vector3(tx, ty, 0).sub(m.position).normalize().multiplyScalar(140), r: 2.5 });
+    };
+    if (pat === 0) { for (let i = -1; i <= 1; i++) fire(pPos.x + i * 8, pPos.y); }
+    else if (pat === 1) { for (let i = -3; i <= 3; i++) fire(i * 7.5, Math.sin(i) * 6); }
+    else { for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2; fire(Math.cos(a) * 14, Math.sin(a) * 9); } }
   }
 }
